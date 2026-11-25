@@ -1,11 +1,18 @@
 {
     "name": "infrangible/m2-backend-product-tier-price-order",
-    "description": "Infrangible Magento 2 Backend Product Tier Price Order",
+    "description": "Sorts the tier prices in the admin product form by quantity, customer group and website, so long tier price lists stay easy to read and check.",
     "type": "magento2-module",
     "version": "1.0.1",
     "license": "MIT",
     "keywords": [
-        "Magento"
+        "Magento",
+        "Magento 2",
+        "Adobe Commerce",
+        "Admin tools",
+        "Pricing",
+        "sort tier prices in the admin",
+        "tier price order",
+        "ordered tier price list"
     ],
     "homepage": "https://github.com/infrangible-dev/m2-backend-product-tier-price-order",
     "authors": [

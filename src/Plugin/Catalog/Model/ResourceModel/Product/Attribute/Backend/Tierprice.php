@@ -1,67 +1,63 @@
-<?php /** @noinspection PhpUnusedParameterInspection */
+<?php
 
 declare(strict_types=1);
 
-namespace Infrangible\BackendProductTierPriceOrder\Plugin\Catalog\Model\ResourceModel\Product\Attribute\Backend;
-
-use Exception;
-use Infrangible\Core\Helper\Database;
-use Magento\Framework\DB\Select;
-use Zend_Db_Select;
-
 /**
  * @author      Andreas Knollmann
- * @copyright   2014-2025 Softwareentwicklung Andreas Knollmann
+ * @copyright   Copyright (c) 2014-2026 Softwareentwicklung Andreas Knollmann
  * @license     http://www.opensource.org/licenses/mit-license.php MIT
+ */
+
+namespace Infrangible\BackendProductTierPriceOrder\Plugin\Catalog\Model\ResourceModel\Product\Attribute\Backend;
+
+use Magento\Catalog\Model\ResourceModel\Product\Attribute\Backend\Tierprice as TierpriceResource;
+use Magento\Framework\DB\Select;
+use Magento\Framework\DB\Sql\Expression;
+use Magento\Framework\Exception\LocalizedException;
+
+/**
+ * Sorts the tier prices that the admin loads by quantity, customer group and website.
+ *
+ * Within a quantity, the prices for all customer groups come first, then the customer groups by name; within a
+ * customer group, the prices for all websites come first, then the websites by name. The names are read by subqueries,
+ * so the selected columns and the conditions of Magento's query stay as they are.
  */
 class Tierprice
 {
-    /** @var Database */
-    protected $databaseHelper;
-
-    public function __construct(Database $databaseHelper)
-    {
-        $this->databaseHelper = $databaseHelper;
-    }
-
     /**
-     * @throws Exception
+     * Adds the order to the query of the tier prices.
+     *
+     * @param TierpriceResource $subject
+     * @param Select $result
+     *
+     * @return Select
+     * @throws LocalizedException if the table of the tier prices is not defined
      */
-    public function afterGetSelect(
-        \Magento\Catalog\Model\ResourceModel\Product\Attribute\Backend\Tierprice $subject,
-        Select $result
-    ): Select {
-        $result->join(
-            $this->databaseHelper->getTableName('customer_group'),
-            'catalog_product_entity_tier_price.customer_group_id = customer_group.customer_group_id',
-            ['customer_group_name' => 'customer_group_code']
-        );
+    public function afterGetSelect(TierpriceResource $subject, Select $result): Select
+    {
+        $connection = $subject->getConnection();
+        $mainTable = $subject->getMainTable();
 
-        $result->join(
-            $this->databaseHelper->getTableName('store_website'),
-            'catalog_product_entity_tier_price.website_id = store_website.website_id',
-            ['website_name' => 'name']
-        );
-
-        $result->order('qty');
-        $result->order('customer_group.customer_group_code');
-        $result->order('store_website.name');
-
-        $where = $result->getPart(Zend_Db_Select::WHERE);
-
-        foreach ($where as $key => $value) {
-            $where[ $key ] = str_replace(
-                'website_id',
-                'catalog_product_entity_tier_price.website_id',
-                $value
+        $customerGroupName = $connection->select()
+            ->from($subject->getTable('customer_group'), ['customer_group_code'])
+            ->where(
+                sprintf(
+                    'customer_group_id = %s',
+                    $connection->quoteIdentifier($mainTable . '.customer_group_id')
+                )
             );
-        }
 
-        $result->reset(Zend_Db_Select::WHERE);
-        $result->setPart(
-            Zend_Db_Select::WHERE,
-            $where
+        $websiteName = $connection->select()
+            ->from($subject->getTable('store_website'), ['name'])
+            ->where(sprintf('website_id = %s', $connection->quoteIdentifier($mainTable . '.website_id')));
+
+        $result->order($mainTable . '.qty');
+        $result->order($mainTable . '.all_groups DESC');
+        $result->order(new Expression(sprintf('(%s)', $customerGroupName)));
+        $result->order(
+            new Expression(sprintf('%s = 0 DESC', $connection->quoteIdentifier($mainTable . '.website_id')))
         );
+        $result->order(new Expression(sprintf('(%s)', $websiteName)));
 
         return $result;
     }

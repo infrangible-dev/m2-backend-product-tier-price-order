@@ -60,11 +60,11 @@ class TierpriceTest extends TestCase
     }
 
     /**
-     * Returns the resource model of the tier prices with the table prefix "pfx_".
+     * Returns a connection that creates subqueries and quotes identifiers with backticks.
      *
-     * @return TierpriceResource
+     * @return AdapterInterface
      */
-    private function createResource(): TierpriceResource
+    private function createConnection(): AdapterInterface
     {
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturnCallback(fn(): Select => $this->createSubquery());
@@ -72,8 +72,17 @@ class TierpriceTest extends TestCase
             fn(string $identifier): string => '`' . str_replace('.', '`.`', $identifier) . '`'
         );
 
+        return $connection;
+    }
+
+    /**
+     * Returns the resource model of the tier prices with the table prefix "pfx_".
+     *
+     * @return TierpriceResource
+     */
+    private function createResource(): TierpriceResource
+    {
         $resource = $this->createStub(TierpriceResource::class);
-        $resource->method('getConnection')->willReturn($connection);
         $resource->method('getMainTable')->willReturn('pfx_catalog_product_entity_tier_price');
         $resource->method('getTable')->willReturnCallback(fn(string $table): string => 'pfx_' . $table);
 
@@ -86,6 +95,7 @@ class TierpriceTest extends TestCase
     public function testOrderByQuantityCustomerGroupAndWebsite(): void
     {
         $select = $this->createStub(Select::class);
+        $select->method('getConnection')->willReturn($this->createConnection());
         $select->method('order')->willReturnCallback(
             function (mixed $spec) use ($select): Select {
                 $this->orders[] = is_scalar($spec) || $spec instanceof Stringable ? (string)$spec : '';

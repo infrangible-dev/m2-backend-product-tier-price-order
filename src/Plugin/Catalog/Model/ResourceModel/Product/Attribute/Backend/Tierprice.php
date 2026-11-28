@@ -35,7 +35,8 @@ class Tierprice
      */
     public function afterGetSelect(TierpriceResource $subject, Select $result): Select
     {
-        $connection = $subject->getConnection();
+        // the connection of the query, the resource model declares that it may have none
+        $connection = $result->getConnection();
         $mainTable = $subject->getMainTable();
 
         $customerGroupName = $connection->select()
